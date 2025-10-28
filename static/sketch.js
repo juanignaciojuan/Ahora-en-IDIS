@@ -398,32 +398,6 @@ async function updateRealUsers() {
   userNoteIndices[name] = dynamicUserData[name].noteIndex;
 });
 
-      // dentro del updateRealUsers:
-      let attempts = 0;
-      let minDistance = 0.1; // 10% de ancho/alto mínimo
-      let x, y;
-
-      do {
-        x = random(0.2, 0.8);
-        y = random(0.2, 0.8);
-        attempts++;
-      } while (
-        Object.values(dynamicUserData).some(existing => {
-          return dist(existing.xPercent, existing.yPercent, x, y) < minDistance;
-        }) && attempts < 10
-      );
-
-      dynamicUserData[name] = {
-        name,
-        unifiedScreenName: u.unifiedScreenName,
-        city: u.city,
-        country: u.country,
-        xPercent: x,
-        yPercent: y,
-        color: pair.color,
-        noteIndex: pair.index
-      };
-
       updateOscillators();
     } else {
       activeUserNames = [];

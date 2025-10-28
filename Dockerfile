@@ -1,19 +1,17 @@
-# Use Python base
-FROM python:3.10-slim
+# Node.js container for Ahora-en-IDIS
+FROM node:20-alpine
 
-# Set environment variables
-ENV PYTHONUNBUFFERED=1
-
-# Working directory
 WORKDIR /app
 
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install only production dependencies
+COPY package*.json ./
+RUN npm install --omit=dev
 
-# Copy app code
+# Copy the rest of the app
 COPY . .
 
-EXPOSE 8080
+# Cloud Run expects the service to listen on $PORT
+ENV PORT=8081
+EXPOSE 8081
 
-CMD ["python", "app.py"]
+CMD ["npm", "start"]
