@@ -106,6 +106,8 @@ let activeUserNames = [];
 let activeUsers = 0;
 let userNoteIndices = {};
 let hoverOscillators = [];
+// Reuse base oscillators per user for smooth updates
+let baseOscillatorsByName = {};
 let oscillators = [];
 let soundStarted = false;
 let circlesVisible = false;
@@ -162,15 +164,17 @@ function draw() {
       }
 
       // Mostrar detalles al hacer hover
-      let info = "";
-      if (user.unifiedScreenName) info += `${user.unifiedScreenName}\n`;
-      if (user.city) info += `${user.city}\n`;
-      if (user.country) info += `${user.country}\n`;
+      const lines = [];
+      const label = user?.unifiedScreenName || user?.name || "";
+      if (label) lines.push(label);
+      if (user?.city) lines.push(user.city);
+      if (user?.country) lines.push(user.country);
 
       fill(255);
       textAlign(CENTER, TOP);
       textSize(16);
-      text(info.trim(), pos.x, pos.y + 40);
+      const info = lines.join('\n');
+      if (info) text(info, pos.x, pos.y + 40);
     } else if (hoverOscillators[i]) {
       stopHoverOscillator(i);
     }
@@ -281,9 +285,9 @@ function createRestartButton() {
     clearInterval(fetchInterval);
     removeElements();
     hoverOscillators.forEach(o => o && stopHoverOscillatorImmediate(o));
-    oscillators.forEach(o => o && stopHoverOscillatorImmediate(o));
+    Object.values(baseOscillatorsByName).forEach(o => o && fadeOutAndDispose(o, 400));
     hoverOscillators = [];
-    oscillators = [];
+    baseOscillatorsByName = {};
     soundStarted = false;
     circlesVisible = false;
     activeUsers = 0;
@@ -325,8 +329,10 @@ function stopAllOscillators() {
     }
   });
 
+  // Also fade out and clear base oscillators map
+  Object.values(baseOscillatorsByName).forEach(o => o && fadeOutAndDispose(o, 400));
   hoverOscillators = [];
-  oscillators = [];
+  baseOscillatorsByName = {};
 }
 
 // === MODE HANDLERS ===
@@ -490,41 +496,68 @@ function getUserConnections(pixelPositions) {
 }*/
 
 // === AUDIO ===
+// Helpers for smooth audio transitions
+function fadeOutAndDispose(osc, ms = 500) {
+  try { if (osc.sine) osc.sine.amp(0, ms / 1000); } catch (e) {}
+  try { if (osc.noise) osc.noise.amp(0, ms / 1000); } catch (e) {}
+  setTimeout(() => {
+    try { if (osc.sine) osc.sine.stop(); } catch (e) {}
+    try { if (osc.noise) osc.noise.stop(); } catch (e) {}
+    try { if (osc.sine) osc.sine.dispose(); } catch (e) {}
+    try { if (osc.noise) osc.noise.dispose(); } catch (e) {}
+    try { if (osc.filter) osc.filter.dispose(); } catch (e) {}
+  }, ms + 60);
+}
+
+function ensureBaseOsc(name, freq) {
+  if (baseOscillatorsByName[name]) {
+    // retune existing
+    try { baseOscillatorsByName[name].filter.freq(freq); } catch (e) {}
+    try { baseOscillatorsByName[name].sine.freq(freq); } catch (e) {}
+    return baseOscillatorsByName[name];
+  }
+  const filter = new p5.BandPass();
+  filter.freq(freq); filter.res(15);
+
+  const sine = new p5.Oscillator('sine');
+  sine.freq(freq); sine.amp(0);
+  sine.disconnect(); sine.connect(filter); sine.start();
+  sine.amp(0.015, 1.5);
+
+  const noise = new p5.Noise('white');
+  noise.amp(0); noise.disconnect();
+  noise.connect(filter); noise.start();
+  noise.amp(0.007, 1.5);
+
+  const osc = { sine, noise, filter };
+  baseOscillatorsByName[name] = osc;
+  return osc;
+}
+
 function updateOscillators() {
-  oscillators.forEach(o => {
-    if (o) {
-      o.sine.amp(0, 2);
-      o.noise.amp(0, 2);
-      setTimeout(() => {
-        o.sine.stop(); o.noise.stop();
-        o.sine.dispose(); o.noise.dispose();
-        o.filter.dispose();
-      }, 500);
+  const current = new Set(activeUserNames);
+
+  // Fade out and remove any base oscillator for users no longer present
+  Object.keys(baseOscillatorsByName).forEach(name => {
+    if (!current.has(name)) {
+      fadeOutAndDispose(baseOscillatorsByName[name], 800);
+      delete baseOscillatorsByName[name];
     }
   });
-  oscillators = [];
 
+  // Ensure/retune base oscillator for each active user
   for (let i = 0; i < activeUsers; i++) {
     const name = activeUserNames[i];
-    const user = isDemoMode
-      ? allUserData.find(u => u.name === name)
-      : dynamicUserData[name];
+    const user = isDemoMode ? allUserData.find(u => u.name === name) : dynamicUserData[name];
+    if (!user) continue;
     const freq = notes[userNoteIndices[name]];
+    ensureBaseOsc(name, freq);
+  }
 
-    const filter = new p5.BandPass();
-    filter.freq(freq); filter.res(15);
-
-    const sine = new p5.Oscillator('sine');
-    sine.freq(freq); sine.amp(0);
-    sine.disconnect(); sine.connect(filter); sine.start();
-    sine.amp(0.015, 2);
-
-    const noise = new p5.Noise('white');
-    noise.amp(0); noise.disconnect();
-    noise.connect(filter); noise.start();
-    noise.amp(0.007, 2);
-
-    oscillators.push({ sine, noise, filter });
+  // Clean hover oscillators for removed indices
+  for (let i = activeUsers; i < hoverOscillators.length; i++) {
+    if (hoverOscillators[i]) stopHoverOscillatorImmediate(hoverOscillators[i]);
+    hoverOscillators[i] = null;
   }
 }
 
