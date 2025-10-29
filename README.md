@@ -35,7 +35,7 @@ o manualmente:
 ```
 set DEMO_MODE=1
 set GA4_PROPERTY_ID=393664216
-set PORT=8081
+set PORT=8080
 npm start
 ```
 

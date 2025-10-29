@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "set PORT=8081 && set DEMO_MODE=1 && node server.js"
+    "dev": "set PORT=8080 && set DEMO_MODE=1 && node server.js"
   },
   "dependencies": {
     "@google-analytics/data": "^5.0.0",

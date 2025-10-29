@@ -6,7 +6,7 @@ const path = require('path');
 const compression = require('compression');
 const helmet = require('helmet');
 
-const PORT = process.env.PORT || 8081;
+const PORT = process.env.PORT || 8080;
 function envFlag(name, fallbackFalse = false) {
   const raw = (process.env[name] || '').toString().trim().toLowerCase();
   if (raw === '1' || raw === 'true' || raw === 'on' || raw === 'yes') return true;

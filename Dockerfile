@@ -11,7 +11,7 @@ RUN npm install --omit=dev
 COPY . .
 
 # Cloud Run expects the service to listen on $PORT
-ENV PORT=8081
-EXPOSE 8081
+ENV PORT=8080
+EXPOSE 8080
 
 CMD ["npm", "start"]
