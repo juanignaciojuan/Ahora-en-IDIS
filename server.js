@@ -20,10 +20,29 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
   .map(s => s.trim())
   .filter(Boolean);
-const ALLOWED_FRAME_ANCESTORS = (process.env.ALLOWED_FRAME_ANCESTORS || '')
-  .split(',')
-  .map(s => s.trim())
-  .filter(Boolean);
+// ALLOWED_FRAME_ANCESTORS expects a comma separated list of full origins (scheme+host[:port]).
+// Users sometimes accidentally include paths or trailing slashes; normalize here to just origins.
+const ALLOWED_FRAME_ANCESTORS = Array.from(new Set(
+  (process.env.ALLOWED_FRAME_ANCESTORS || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map(entry => {
+      // If it's already a clean origin, keep it; otherwise attempt to parse and fallback to regex extraction.
+      try {
+        const u = new URL(entry);
+        return u.origin; // strips any path/query/hash
+      } catch (e) {
+        // Fallback: crude extraction of scheme://host[:port]
+        const m = entry.match(/^(https?:\/\/[^/]+)/i);
+        return m ? m[1] : entry.replace(/\/+$/, '');
+      }
+    })
+    .filter(v => /^https?:\/\/[^\s]+$/i.test(v)) // only keep plausible origins
+));
+if (process.env.ALLOWED_FRAME_ANCESTORS && ALLOWED_FRAME_ANCESTORS.length === 0) {
+  console.warn('ALLOWED_FRAME_ANCESTORS was provided but no valid origins were parsed from:', process.env.ALLOWED_FRAME_ANCESTORS);
+}
 
 const app = express();
 

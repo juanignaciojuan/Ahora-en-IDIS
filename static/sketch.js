@@ -116,6 +116,7 @@ let dynamicUserData = {};
 let draggedUserIndex = -1;
 let dragOffset = { x: 0, y: 0 };
 let fullscreenButton, restartButton, startBtn;
+let fullscreenListenersAttached = false;
 
 // === SETUP ===
 function setup() {
@@ -217,7 +218,8 @@ function mouseReleased() {
 }
 
 function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
+  const fs = isFullscreenActive();
+  resizeCanvas(fs ? displayWidth : windowWidth, fs ? displayHeight : windowHeight);
   if (fullscreenButton) fullscreenButton.position(windowWidth - 60, 10);
   if (restartButton) restartButton.position(windowWidth - 120, 10);
   if (startBtn) startBtn.position(windowWidth / 2 - 80, windowHeight / 2 - 30);
@@ -267,7 +269,44 @@ function createFullscreenButton() {
   fullscreenButton.style('border', 'none');
   fullscreenButton.style('border-radius', '10px');
   fullscreenButton.style('cursor', 'pointer');
-  fullscreenButton.mousePressed(() => fullscreen(!fullscreen()));
+  fullscreenButton.mousePressed(toggleFullscreen);
+
+  if (!fullscreenListenersAttached) {
+    ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(evt => {
+      document.addEventListener(evt, handleFullscreenChange);
+    });
+    fullscreenListenersAttached = true;
+  }
+}
+
+function isFullscreenActive() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || fullscreen());
+}
+
+function toggleFullscreen() {
+  const goingFull = !isFullscreenActive();
+  const target = document.documentElement;
+  const request = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+
+  if (goingFull && request) {
+    request.call(target).catch(() => fullscreen(true));
+  } else if (!goingFull && exit) {
+    exit.call(document);
+  } else {
+    fullscreen(goingFull);
+  }
+
+  // Give the browser a moment to update fullscreen state before resizing the canvas
+  setTimeout(handleFullscreenChange, 80);
+}
+
+function handleFullscreenChange() {
+  const active = isFullscreenActive();
+  const targetW = active ? displayWidth : windowWidth;
+  const targetH = active ? displayHeight : windowHeight;
+  resizeCanvas(targetW, targetH);
+  if (fullscreenButton) fullscreenButton.html(active ? '⤫' : '⛶');
 }
 
 function createRestartButton() {
