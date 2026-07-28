@@ -115,6 +115,7 @@ let fetchInterval;
 let dynamicUserData = {};
 let draggedUserIndex = -1;
 let dragOffset = { x: 0, y: 0 };
+let activePointerId = null;
 let fullscreenButton, restartButton, startBtn;
 let fullscreenListenersAttached = false;
 
@@ -155,12 +156,45 @@ function moveDraggedUser(x, y) {
 
 function endDrag() {
   draggedUserIndex = -1;
+  activePointerId = null;
+}
+
+function bindCanvasPointerEvents(canvas) {
+  const elt = canvas?.elt;
+  if (!elt) return;
+
+  elt.style.touchAction = 'none';
+  elt.style.userSelect = 'none';
+
+  elt.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    activePointerId = event.pointerId;
+    elt.setPointerCapture?.(event.pointerId);
+    beginDragAt(event.offsetX, event.offsetY);
+    event.preventDefault();
+  });
+
+  elt.addEventListener('pointermove', event => {
+    if (activePointerId !== event.pointerId) return;
+    moveDraggedUser(event.offsetX, event.offsetY);
+    event.preventDefault();
+  });
+
+  const stopPointerDrag = event => {
+    if (activePointerId !== null && activePointerId !== event.pointerId) return;
+    endDrag();
+    event.preventDefault();
+  };
+
+  elt.addEventListener('pointerup', stopPointerDrag);
+  elt.addEventListener('pointercancel', stopPointerDrag);
+  elt.addEventListener('lostpointercapture', stopPointerDrag);
 }
 
 // === SETUP ===
 function setup() {
   const canvas = createCanvas(windowWidth, windowHeight);
-  canvas.elt.style.touchAction = 'none';
+  bindCanvasPointerEvents(canvas);
   notes = chooseNewScaleKey();
   createMainMenu();
 }
@@ -230,34 +264,6 @@ function draw() {
   console.log(dynamicUserData);
 }
 
-// === USER INTERACTION ===
-function mousePressed() {
-  beginDragAt(mouseX, mouseY);
-}
-
-function mouseDragged() {
-  moveDraggedUser(mouseX, mouseY);
-}
-
-function mouseReleased() {
-  endDrag();
-}
-
-function touchStarted() {
-  beginDragAt(touchX, touchY);
-  return false;
-}
-
-function touchMoved() {
-  moveDraggedUser(touchX, touchY);
-  return false;
-}
-
-function touchEnded() {
-  endDrag();
-  return false;
-}
-
 function windowResized() {
   const fs = isFullscreenActive();
   resizeCanvas(fs ? displayWidth : windowWidth, fs ? displayHeight : windowHeight);
@@ -310,7 +316,12 @@ function createFullscreenButton() {
   fullscreenButton.style('border', 'none');
   fullscreenButton.style('border-radius', '10px');
   fullscreenButton.style('cursor', 'pointer');
-  bindPointerAction(fullscreenButton, toggleFullscreen);
+  fullscreenButton.elt.style.touchAction = 'manipulation';
+  fullscreenButton.elt.style.userSelect = 'none';
+  fullscreenButton.elt.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    toggleFullscreen();
+  });
 
   if (!fullscreenListenersAttached) {
     ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(evt => {
@@ -321,7 +332,7 @@ function createFullscreenButton() {
 }
 
 function isFullscreenActive() {
-  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || fullscreen());
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
 }
 
 function toggleFullscreen() {
@@ -330,12 +341,20 @@ function toggleFullscreen() {
   const request = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
   const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
 
+  if (goingFull && !document.fullscreenEnabled && !document.webkitFullscreenEnabled && !request) {
+    console.warn('Fullscreen is not enabled by this browser or embed context. If this app is inside WordPress, the iframe must allow fullscreen.');
+    return;
+  }
+
   if (goingFull && request) {
-    request.call(target).catch(() => fullscreen(true));
+    Promise.resolve(request.call(target)).catch(err => {
+      console.warn('Fullscreen request was blocked:', err);
+    });
   } else if (!goingFull && exit) {
     exit.call(document);
   } else {
-    fullscreen(goingFull);
+    console.warn('Fullscreen API is unavailable in this browser or embed context.');
+    return;
   }
 
   // Give the browser a moment to update fullscreen state before resizing the canvas
