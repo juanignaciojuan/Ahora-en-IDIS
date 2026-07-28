@@ -118,9 +118,49 @@ let dragOffset = { x: 0, y: 0 };
 let fullscreenButton, restartButton, startBtn;
 let fullscreenListenersAttached = false;
 
+function bindPointerAction(element, handler) {
+  if (!element || !element.elt) return;
+  element.elt.style.touchAction = 'manipulation';
+  element.elt.addEventListener('pointerup', event => {
+    event.preventDefault();
+    handler();
+  });
+}
+
+function beginDragAt(x, y) {
+  const positions = getPixelPositions();
+  for (let i = 0; i < positions.length; i++) {
+    if (dist(x, y, positions[i].x, positions[i].y) < 30) {
+      draggedUserIndex = i;
+      dragOffset.x = positions[i].x - x;
+      dragOffset.y = positions[i].y - y;
+      return true;
+    }
+  }
+  return false;
+}
+
+function moveDraggedUser(x, y) {
+  if (draggedUserIndex < 0) return;
+  const name = activeUserNames[draggedUserIndex];
+  const user = isDemoMode
+    ? allUserData.find(u => u.name === name)
+    : dynamicUserData[name];
+
+  if (!user) return;
+
+  user.xPercent = constrain((x + dragOffset.x) / width, 0, 1);
+  user.yPercent = constrain((y + dragOffset.y) / height, 0, 1);
+}
+
+function endDrag() {
+  draggedUserIndex = -1;
+}
+
 // === SETUP ===
 function setup() {
-  createCanvas(windowWidth, windowHeight);
+  const canvas = createCanvas(windowWidth, windowHeight);
+  canvas.elt.style.touchAction = 'none';
   notes = chooseNewScaleKey();
   createMainMenu();
 }
@@ -192,29 +232,30 @@ function draw() {
 
 // === USER INTERACTION ===
 function mousePressed() {
-  const positions = getPixelPositions();
-  for (let i = 0; i < positions.length; i++) {
-    if (dist(mouseX, mouseY, positions[i].x, positions[i].y) < 30) {
-      draggedUserIndex = i;
-      dragOffset.x = positions[i].x - mouseX;
-      dragOffset.y = positions[i].y - mouseY;
-      break;
-    }
-  }
+  beginDragAt(mouseX, mouseY);
 }
 
 function mouseDragged() {
-  if (draggedUserIndex < 0) return;
-  const name = activeUserNames[draggedUserIndex];
-  const user = isDemoMode
-    ? allUserData.find(u => u.name === name)
-    : dynamicUserData[name];
-  user.xPercent = constrain((mouseX + dragOffset.x) / width, 0, 1);
-  user.yPercent = constrain((mouseY + dragOffset.y) / height, 0, 1);
+  moveDraggedUser(mouseX, mouseY);
 }
 
 function mouseReleased() {
-  draggedUserIndex = -1;
+  endDrag();
+}
+
+function touchStarted() {
+  beginDragAt(touchX, touchY);
+  return false;
+}
+
+function touchMoved() {
+  moveDraggedUser(touchX, touchY);
+  return false;
+}
+
+function touchEnded() {
+  endDrag();
+  return false;
 }
 
 function windowResized() {
@@ -238,7 +279,7 @@ function createMainMenu() {
   startBtn.style('font-weight', 'bold');
   startBtn.style('border-radius', '10px');
   startBtn.style('cursor', 'pointer');
-  startBtn.mousePressed(startApp);
+  bindPointerAction(startBtn, startApp);
 }
 
 function startApp() {
@@ -269,7 +310,7 @@ function createFullscreenButton() {
   fullscreenButton.style('border', 'none');
   fullscreenButton.style('border-radius', '10px');
   fullscreenButton.style('cursor', 'pointer');
-  fullscreenButton.mousePressed(toggleFullscreen);
+  bindPointerAction(fullscreenButton, toggleFullscreen);
 
   if (!fullscreenListenersAttached) {
     ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(evt => {
@@ -320,7 +361,7 @@ function createRestartButton() {
   restartButton.style('border', 'none');
   restartButton.style('border-radius', '10px');
   restartButton.style('cursor', 'pointer');
-  restartButton.mousePressed(() => {
+  bindPointerAction(restartButton, () => {
     clearInterval(fetchInterval);
     removeElements();
     hoverOscillators.forEach(o => o && stopHoverOscillatorImmediate(o));

@@ -44,9 +44,15 @@ npm start
 Opción A: archivo local
 
 ```
+npm install
+
+dentro de .env.example:
 set DEMO_MODE=0
 set GA4_PROPERTY_ID=393664216
 set GOOGLE_APPLICATION_CREDENTIALS=C:\ruta\a\credentials.json
+
+copy .env.example .env
+
 npm start
 ```
 

@@ -146,7 +146,28 @@ function getDemoActiveUsers() {
   }));
 }
 
-if (DEMO_MODE) {
+function hasHostedGoogleRuntime() {
+  return Boolean(
+    process.env.K_SERVICE ||
+    process.env.K_REVISION ||
+    process.env.GAE_SERVICE ||
+    process.env.FUNCTION_TARGET ||
+    process.env.FUNCTIONS_FRAMEWORK ||
+    process.env.GOOGLE_CLOUD_PROJECT
+  );
+}
+
+function hasExplicitGoogleCredentials() {
+  return Boolean(process.env.GA_CREDENTIALS_JSON || process.env.GOOGLE_APPLICATION_CREDENTIALS);
+}
+
+const USE_REAL_GA = !DEMO_MODE && (hasExplicitGoogleCredentials() || hasHostedGoogleRuntime());
+
+if (!USE_REAL_GA) {
+  if (!DEMO_MODE) {
+    console.warn('Google Analytics credentials were not found. Falling back to demo data.');
+  }
+
   // Demo mode endpoints (no GA4 credentials required)
   app.get('/active_users', (_req, res) => {
     res.json({ active_users: getDemoActiveUsers() });
