@@ -39,3 +39,5 @@ steps:
     ]
 images:
   - 'gcr.io/listen-to-idis/ahora-en-idis:$BUILD_ID'
+options:
+  logging: CLOUD_LOGGING_ONLY
