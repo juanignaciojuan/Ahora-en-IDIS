@@ -106,6 +106,8 @@ let activeUserNames = [];
 let activeUsers = 0;
 let userNoteIndices = {};
 let hoverOscillators = [];
+// Reuse base oscillators per user for smooth updates
+let baseOscillatorsByName = {};
 let oscillators = [];
 let soundStarted = false;
 let circlesVisible = false;
@@ -114,10 +116,51 @@ let dynamicUserData = {};
 let draggedUserIndex = -1;
 let dragOffset = { x: 0, y: 0 };
 let fullscreenButton, restartButton, startBtn;
+let fullscreenListenersAttached = false;
+
+function bindPointerAction(element, handler) {
+  if (!element || !element.elt) return;
+  element.elt.style.touchAction = 'manipulation';
+  element.elt.addEventListener('pointerup', event => {
+    event.preventDefault();
+    handler();
+  });
+}
+
+function beginDragAt(x, y) {
+  const positions = getPixelPositions();
+  for (let i = 0; i < positions.length; i++) {
+    if (dist(x, y, positions[i].x, positions[i].y) < 30) {
+      draggedUserIndex = i;
+      dragOffset.x = positions[i].x - x;
+      dragOffset.y = positions[i].y - y;
+      return true;
+    }
+  }
+  return false;
+}
+
+function moveDraggedUser(x, y) {
+  if (draggedUserIndex < 0) return;
+  const name = activeUserNames[draggedUserIndex];
+  const user = isDemoMode
+    ? allUserData.find(u => u.name === name)
+    : dynamicUserData[name];
+
+  if (!user) return;
+
+  user.xPercent = constrain((x + dragOffset.x) / width, 0, 1);
+  user.yPercent = constrain((y + dragOffset.y) / height, 0, 1);
+}
+
+function endDrag() {
+  draggedUserIndex = -1;
+}
 
 // === SETUP ===
 function setup() {
-  createCanvas(windowWidth, windowHeight);
+  const canvas = createCanvas(windowWidth, windowHeight);
+  canvas.elt.style.touchAction = 'none';
   notes = chooseNewScaleKey();
   createMainMenu();
 }
@@ -162,15 +205,17 @@ function draw() {
       }
 
       // Mostrar detalles al hacer hover
-      let info = "";
-      if (user.unifiedScreenName) info += `${user.unifiedScreenName}\n`;
-      if (user.city) info += `${user.city}\n`;
-      if (user.country) info += `${user.country}\n`;
+      const lines = [];
+      const label = user?.unifiedScreenName || user?.name || "";
+      if (label) lines.push(label);
+      if (user?.city) lines.push(user.city);
+      if (user?.country) lines.push(user.country);
 
       fill(255);
       textAlign(CENTER, TOP);
       textSize(16);
-      text(info.trim(), pos.x, pos.y + 40);
+      const info = lines.join('\n');
+      if (info) text(info, pos.x, pos.y + 40);
     } else if (hoverOscillators[i]) {
       stopHoverOscillator(i);
     }
@@ -187,33 +232,35 @@ function draw() {
 
 // === USER INTERACTION ===
 function mousePressed() {
-  const positions = getPixelPositions();
-  for (let i = 0; i < positions.length; i++) {
-    if (dist(mouseX, mouseY, positions[i].x, positions[i].y) < 30) {
-      draggedUserIndex = i;
-      dragOffset.x = positions[i].x - mouseX;
-      dragOffset.y = positions[i].y - mouseY;
-      break;
-    }
-  }
+  beginDragAt(mouseX, mouseY);
 }
 
 function mouseDragged() {
-  if (draggedUserIndex < 0) return;
-  const name = activeUserNames[draggedUserIndex];
-  const user = isDemoMode
-    ? allUserData.find(u => u.name === name)
-    : dynamicUserData[name];
-  user.xPercent = constrain((mouseX + dragOffset.x) / width, 0, 1);
-  user.yPercent = constrain((mouseY + dragOffset.y) / height, 0, 1);
+  moveDraggedUser(mouseX, mouseY);
 }
 
 function mouseReleased() {
-  draggedUserIndex = -1;
+  endDrag();
+}
+
+function touchStarted() {
+  beginDragAt(touchX, touchY);
+  return false;
+}
+
+function touchMoved() {
+  moveDraggedUser(touchX, touchY);
+  return false;
+}
+
+function touchEnded() {
+  endDrag();
+  return false;
 }
 
 function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
+  const fs = isFullscreenActive();
+  resizeCanvas(fs ? displayWidth : windowWidth, fs ? displayHeight : windowHeight);
   if (fullscreenButton) fullscreenButton.position(windowWidth - 60, 10);
   if (restartButton) restartButton.position(windowWidth - 120, 10);
   if (startBtn) startBtn.position(windowWidth / 2 - 80, windowHeight / 2 - 30);
@@ -232,7 +279,7 @@ function createMainMenu() {
   startBtn.style('font-weight', 'bold');
   startBtn.style('border-radius', '10px');
   startBtn.style('cursor', 'pointer');
-  startBtn.mousePressed(startApp);
+  bindPointerAction(startBtn, startApp);
 }
 
 function startApp() {
@@ -263,7 +310,44 @@ function createFullscreenButton() {
   fullscreenButton.style('border', 'none');
   fullscreenButton.style('border-radius', '10px');
   fullscreenButton.style('cursor', 'pointer');
-  fullscreenButton.mousePressed(() => fullscreen(!fullscreen()));
+  bindPointerAction(fullscreenButton, toggleFullscreen);
+
+  if (!fullscreenListenersAttached) {
+    ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(evt => {
+      document.addEventListener(evt, handleFullscreenChange);
+    });
+    fullscreenListenersAttached = true;
+  }
+}
+
+function isFullscreenActive() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || fullscreen());
+}
+
+function toggleFullscreen() {
+  const goingFull = !isFullscreenActive();
+  const target = document.documentElement;
+  const request = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+
+  if (goingFull && request) {
+    request.call(target).catch(() => fullscreen(true));
+  } else if (!goingFull && exit) {
+    exit.call(document);
+  } else {
+    fullscreen(goingFull);
+  }
+
+  // Give the browser a moment to update fullscreen state before resizing the canvas
+  setTimeout(handleFullscreenChange, 80);
+}
+
+function handleFullscreenChange() {
+  const active = isFullscreenActive();
+  const targetW = active ? displayWidth : windowWidth;
+  const targetH = active ? displayHeight : windowHeight;
+  resizeCanvas(targetW, targetH);
+  if (fullscreenButton) fullscreenButton.html(active ? '⤫' : '⛶');
 }
 
 function createRestartButton() {
@@ -277,13 +361,13 @@ function createRestartButton() {
   restartButton.style('border', 'none');
   restartButton.style('border-radius', '10px');
   restartButton.style('cursor', 'pointer');
-  restartButton.mousePressed(() => {
+  bindPointerAction(restartButton, () => {
     clearInterval(fetchInterval);
     removeElements();
     hoverOscillators.forEach(o => o && stopHoverOscillatorImmediate(o));
-    oscillators.forEach(o => o && stopHoverOscillatorImmediate(o));
+    Object.values(baseOscillatorsByName).forEach(o => o && fadeOutAndDispose(o, 400));
     hoverOscillators = [];
-    oscillators = [];
+    baseOscillatorsByName = {};
     soundStarted = false;
     circlesVisible = false;
     activeUsers = 0;
@@ -325,8 +409,10 @@ function stopAllOscillators() {
     }
   });
 
+  // Also fade out and clear base oscillators map
+  Object.values(baseOscillatorsByName).forEach(o => o && fadeOutAndDispose(o, 400));
   hoverOscillators = [];
-  oscillators = [];
+  baseOscillatorsByName = {};
 }
 
 // === MODE HANDLERS ===
@@ -397,32 +483,6 @@ async function updateRealUsers() {
 
   userNoteIndices[name] = dynamicUserData[name].noteIndex;
 });
-
-      // dentro del updateRealUsers:
-      let attempts = 0;
-      let minDistance = 0.1; // 10% de ancho/alto mínimo
-      let x, y;
-
-      do {
-        x = random(0.2, 0.8);
-        y = random(0.2, 0.8);
-        attempts++;
-      } while (
-        Object.values(dynamicUserData).some(existing => {
-          return dist(existing.xPercent, existing.yPercent, x, y) < minDistance;
-        }) && attempts < 10
-      );
-
-      dynamicUserData[name] = {
-        name,
-        unifiedScreenName: u.unifiedScreenName,
-        city: u.city,
-        country: u.country,
-        xPercent: x,
-        yPercent: y,
-        color: pair.color,
-        noteIndex: pair.index
-      };
 
       updateOscillators();
     } else {
@@ -516,41 +576,68 @@ function getUserConnections(pixelPositions) {
 }*/
 
 // === AUDIO ===
+// Helpers for smooth audio transitions
+function fadeOutAndDispose(osc, ms = 500) {
+  try { if (osc.sine) osc.sine.amp(0, ms / 1000); } catch (e) {}
+  try { if (osc.noise) osc.noise.amp(0, ms / 1000); } catch (e) {}
+  setTimeout(() => {
+    try { if (osc.sine) osc.sine.stop(); } catch (e) {}
+    try { if (osc.noise) osc.noise.stop(); } catch (e) {}
+    try { if (osc.sine) osc.sine.dispose(); } catch (e) {}
+    try { if (osc.noise) osc.noise.dispose(); } catch (e) {}
+    try { if (osc.filter) osc.filter.dispose(); } catch (e) {}
+  }, ms + 60);
+}
+
+function ensureBaseOsc(name, freq) {
+  if (baseOscillatorsByName[name]) {
+    // retune existing
+    try { baseOscillatorsByName[name].filter.freq(freq); } catch (e) {}
+    try { baseOscillatorsByName[name].sine.freq(freq); } catch (e) {}
+    return baseOscillatorsByName[name];
+  }
+  const filter = new p5.BandPass();
+  filter.freq(freq); filter.res(15);
+
+  const sine = new p5.Oscillator('sine');
+  sine.freq(freq); sine.amp(0);
+  sine.disconnect(); sine.connect(filter); sine.start();
+  sine.amp(0.015, 1.5);
+
+  const noise = new p5.Noise('white');
+  noise.amp(0); noise.disconnect();
+  noise.connect(filter); noise.start();
+  noise.amp(0.007, 1.5);
+
+  const osc = { sine, noise, filter };
+  baseOscillatorsByName[name] = osc;
+  return osc;
+}
+
 function updateOscillators() {
-  oscillators.forEach(o => {
-    if (o) {
-      o.sine.amp(0, 2);
-      o.noise.amp(0, 2);
-      setTimeout(() => {
-        o.sine.stop(); o.noise.stop();
-        o.sine.dispose(); o.noise.dispose();
-        o.filter.dispose();
-      }, 500);
+  const current = new Set(activeUserNames);
+
+  // Fade out and remove any base oscillator for users no longer present
+  Object.keys(baseOscillatorsByName).forEach(name => {
+    if (!current.has(name)) {
+      fadeOutAndDispose(baseOscillatorsByName[name], 800);
+      delete baseOscillatorsByName[name];
     }
   });
-  oscillators = [];
 
+  // Ensure/retune base oscillator for each active user
   for (let i = 0; i < activeUsers; i++) {
     const name = activeUserNames[i];
-    const user = isDemoMode
-      ? allUserData.find(u => u.name === name)
-      : dynamicUserData[name];
+    const user = isDemoMode ? allUserData.find(u => u.name === name) : dynamicUserData[name];
+    if (!user) continue;
     const freq = notes[userNoteIndices[name]];
+    ensureBaseOsc(name, freq);
+  }
 
-    const filter = new p5.BandPass();
-    filter.freq(freq); filter.res(15);
-
-    const sine = new p5.Oscillator('sine');
-    sine.freq(freq); sine.amp(0);
-    sine.disconnect(); sine.connect(filter); sine.start();
-    sine.amp(0.015, 2);
-
-    const noise = new p5.Noise('white');
-    noise.amp(0); noise.disconnect();
-    noise.connect(filter); noise.start();
-    noise.amp(0.007, 2);
-
-    oscillators.push({ sine, noise, filter });
+  // Clean hover oscillators for removed indices
+  for (let i = activeUsers; i < hoverOscillators.length; i++) {
+    if (hoverOscillators[i]) stopHoverOscillatorImmediate(hoverOscillators[i]);
+    hoverOscillators[i] = null;
   }
 }
 

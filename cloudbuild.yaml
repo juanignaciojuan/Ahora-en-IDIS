@@ -2,22 +2,40 @@ steps:
   - name: 'gcr.io/cloud-builders/docker'
     args: [
       'build',
-      '-t', 'gcr.io/listen-to-idis/ahora-en-idis:$SHORT_SHA',
+      '-t', 'gcr.io/listen-to-idis/ahora-en-idis:$BUILD_ID',
+      '--build-arg', 'NODE_ENV=production',
       '.'
     ]
   - name: 'gcr.io/cloud-builders/docker'
     args: [
       'push',
-      'gcr.io/listen-to-idis/ahora-en-idis:$SHORT_SHA'
+      'gcr.io/listen-to-idis/ahora-en-idis:$BUILD_ID'
     ]
+  # Clean up older images to reduce Artifact Registry storage costs (keep last 3)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - -lc
+      - >-
+        set -e; 
+        REPO=gcr.io/listen-to-idis/ahora-en-idis; 
+        echo "Cleaning old images for $$REPO (keeping latest 3)"; 
+        gcloud container images list-tags $$REPO --format='get(digest)' --sort-by=~timestamp 
+        | tail -n +4 
+        | while read -r DIGEST; do echo "Deleting $$REPO@$$DIGEST"; gcloud container images delete "$$REPO@$$DIGEST" --quiet --force-delete-tags || true; done
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: 'gcloud'
     args: [
-      'run', 'deploy', 'ahora-en-idis',
-      '--image', 'gcr.io/listen-to-idis/ahora-en-idis:$SHORT_SHA',
-      '--region', 'us-central1',
-      '--platform', 'managed',
-      '--allow-unauthenticated'
+  'run', 'deploy', 'ahora-en-idis',
+  '--image', 'gcr.io/listen-to-idis/ahora-en-idis:$BUILD_ID',
+  '--region', 'us-central1',
+  '--platform', 'managed',
+  '--allow-unauthenticated',
+      '--min-instances=0',
+      '--max-instances=2',
+      '--concurrency=80',
+      '--cpu=1',
+      '--memory=256Mi'
     ]
 images:
-  - 'gcr.io/listen-to-idis/ahora-en-idis:$SHORT_SHA'
+  - 'gcr.io/listen-to-idis/ahora-en-idis:$BUILD_ID'

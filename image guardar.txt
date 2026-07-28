@@ -1,0 +1,91 @@
+C:\Users\juan_\Desktop\Ahora-en-IDIS>gcloud run services describe ahora-en-idis --region=us-central1 --platform=managed --project=listen-to-idis --format="value(spec.template.spec.containers[0].image)"
+gcr.io/listen-to-idis/ahora-en-idis:74c8b8ff-15fc-492f-b8fc-09ca997609ea
+
+
+ARTIFACT_REGISTRY
+
+REPOSITORY: gcr.io
+FORMAT: DOCKER
+MODE: STANDARD_REPOSITORY
+DESCRIPTION:
+LOCATION: us
+LABELS:
+ENCRYPTION: Google-managed key      
+CREATE_TIME: 2025-06-27T18:20:58    
+UPDATE_TIME: 2025-10-30T23:52:43    
+SIZE (MB): 56725.216
+
+
+C:\Users\juan_\Desktop\Ahora-en-IDIS>gcloud container images list --repository=gcr.io/listen-to-idis --format="table(NAME)"
+NAME: gcr.io/listen-to-idis/ahora-en-idis
+
+NAME: gcr.io/listen-to-idis/escuchando-a-idis
+
+>gcloud container images list-tags gcr.io/listen-to-idis/ahora-en-idis --format="table(TAGS:sort=1, DIGEST:label=SHA256, TIMESTAMP:label=TIMESTAMP, SIZE_BYTES:label=SIZE)" --limit=1000
+TAGS: 74c8b8ff-15fc-492f-b8fc-09ca997609ea
+SHA256: 90922fa9131a
+
+
+TAGS: 4fba6de0-14da-45af-b7a5-acc1cf772ddc
+SHA256: bfe33bc30519
+
+
+TAGS:
+SHA256: aec9eca70341
+
+
+
+C:\Users\juan_\Desktop\Ahora-en-IDIS>gcloud storage buckets describe gs://listen-to-idis_cloudbuild --project=listen-to-idis
+acl:
+- entity: project-owners-107502676308
+  projectTeam:
+    projectNumber: '107502676308'
+    team: owners
+  role: OWNER
+- entity: project-editors-107502676308
+  projectTeam:
+    projectNumber: '107502676308'
+    team: editors
+  role: OWNER
+- entity: project-viewers-107502676308
+  projectTeam:
+    projectNumber: '107502676308'
+    team: viewers
+  role: READER
+creation_time: 2025-06-27T01:50:10+0000
+default_acl:
+- entity: project-owners-107502676308
+  projectTeam:
+    projectNumber: '107502676308'
+    team: owners
+  role: OWNER
+- entity: project-editors-107502676308
+  projectTeam:
+    projectNumber: '107502676308'
+    team: editors
+  role: OWNER
+- entity: project-viewers-107502676308
+  projectTeam:
+    projectNumber: '107502676308'
+    team: viewers
+  role: READER
+default_storage_class: STANDARD
+generation: 1750989010219142553
+lifecycle_config:
+  rule:
+  - action:
+      type: Delete
+    condition:
+      age: 7
+location: US
+location_type: multi-region
+metageneration: 2
+name: listen-to-idis_cloudbuild
+public_access_prevention: inherited
+rpo: DEFAULT
+soft_delete_policy:
+  effectiveTime: '2025-06-27T01:50:10.506000+00:00'
+  retentionDurationSeconds: '604800'
+storage_url: gs://listen-to-idis_cloudbuild/
+uniform_bucket_level_access: false
+update_time: 2025-10-30T19:43:49+0000

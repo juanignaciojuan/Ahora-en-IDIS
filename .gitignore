@@ -1,2 +1,5 @@
 credentials.json 
 venv/
+node_modules/
+package-lock.json
+.env

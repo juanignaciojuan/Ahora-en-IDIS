@@ -1,3 +1,14 @@
+29-10-25
+
+cloudbuild.yaml es para artifact registry y cloudbuild.ghcr.yaml es para lo mismo pero usando github y achicar gastos
+
+28-10-25
+
+Funcionaba en google cloud → ahora-en-idis_backup_gcloud_pre26-10
+Para Node.js (ACTUALIZAR)→ ahora-en-idis_backup_paranodejs_28-10
+
+-.-.
+
 Google Cloud Run app:
 https://ahora-en-idis-at3xto3baa-uc.a.run.app/
 https://ahora-en-idis-107502676308.us-central1.run.app/
