@@ -1,4 +1,4 @@
-Realizada entre Abril y Julio del 2025, la visualización interactiva [Ahora en IDIS](https://proyectoidis.org/ahora-en-idis) forma parte del proyecto IDIS, FADU-UBA.
+Iniciada entre Abril y Julio del 2025, la visualización interactiva [Ahora en IDIS](https://proyectoidis.org/ahora-en-idis) forma parte del proyecto IDIS, FADU-UBA. Ultimos ajustes: 27/7/2026.
 
 ## Backend
 
